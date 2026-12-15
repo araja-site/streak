@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Streak">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Streak</title>
+<style>
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+body{margin:0;background:#0f1115;color:#eee;font-family:-apple-system,system-ui,Tahoma,sans-serif;min-height:100dvh;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+h1{font-size:22px;margin:12px 0}
+button{font:inherit;border:0;border-radius:12px;padding:12px 16px;background:#2a2f3a;color:#eee;cursor:pointer}
+button.primary{background:#3b82f6;color:#fff}
+button.link{background:none;color:#60a5fa;padding:4px 8px}
+input,select{font:inherit;width:100%;padding:12px;border-radius:12px;border:1px solid #333;background:#171a21;color:#eee}
+.screen{max-width:520px;margin:0 auto}
+.center{min-height:90dvh;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.err{color:#f87171;min-height:1.2em;font-size:14px}
+header{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.plus{width:48px;height:48px;border-radius:50%;font-size:28px;padding:0;background:#3b82f6;color:#fff}
+.card{background:#171a21;border:1px solid #2a2f3a;border-radius:16px;padding:14px;margin:12px 0}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.row select{flex:1}
+.ok,.no{width:52px;font-size:20px;font-weight:bold;padding:10px 0}
+.ok{background:#16a34a}.no{background:#dc2626}
+.arrow{padding:6px 12px}
+.tables{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+table.wt{width:100%;border-collapse:collapse;font-size:14px}
+table.wt caption{font-weight:bold;padding-bottom:6px;text-align:center}
+table.wt td{padding:6px;border-bottom:1px solid #2a2f3a}
+table.wt td.v{color:#4ade80}
+table.wt td.x{color:#f87171}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(160px);background:#2a2f3a;padding:12px 18px;border-radius:12px;transition:.3s;max-width:90%;text-align:center;box-shadow:0 8px 24px #0008;z-index:10}
+.toast.show{transform:translateX(-50%) translateY(0)}
+dialog{background:#171a21;color:#eee;border:1px solid #2a2f3a;border-radius:16px;width:90%;max-width:400px}
+dialog::backdrop{background:#0008}
+.empty{text-align:center;color:#888}
+.reasons{grid-column:1/-1;border-top:1px solid #2a2f3a;padding-top:10px;margin-top:4px}
+.reasons h4{margin:0 0 8px;font-size:15px}
+.reason{background:#1d2129;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:14px}
+.reason small{color:#888;display:block;margin-bottom:4px}
+.reason-empty{color:#888;font-size:14px;margin:0}
+</style>
+</head>
+<body>
+<div id="loading" class="screen center"><p style="text-align:center;color:#888">جاري التحميل...</p></div>
+
+<section id="login" class="screen center" hidden>
+  <h1>تسجيل الدخول</h1>
+  <form id="loginForm" style="display:flex;flex-direction:column;gap:12px">
+    <input id="lu" placeholder="اليوزر" autocomplete="username" required>
+    <input id="lp" type="password" placeholder="الباسورد" autocomplete="current-password" required>
+    <button class="primary">دخول</button>
+    <div id="lerr" class="err"></div>
+  </form>
+</section>
+
+<section id="pinScreen" class="screen center" hidden>
+  <h1 id="pinTitle">أدخل البن</h1>
+  <p id="pinHint" style="color:#aaa;margin:0;text-align:center"></p>
+  <input id="pin" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="one-time-code" style="text-align:center;font-size:28px;letter-spacing:12px;direction:ltr">
+  <div id="pinErr" class="err" style="text-align:center"></div>
+  <button id="otherUser" class="link" style="align-self:center">استخدم يوزر ثاني</button>
+</section>
+
+<section id="main" class="screen" hidden>
+  <header>
+    <h1>المهام</h1>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button id="bell" class="link" title="التنبيهات">🔔</button>
+      <button id="plus" class="plus" title="إضافة مهمة">+</button>
+    </div>
+  </header>
+  <div id="tasks"></div>
+</section>
+
+<dialog id="addDlg">
+  <form id="addForm" style="display:flex;flex-direction:column;gap:12px">
+    <h3 style="margin:0">مهمة جديدة</h3>
+    <input id="newName" maxlength="40" placeholder="اسم المهمة" required>
+    <div style="display:flex;gap:8px">
+      <button type="button" id="cancelAdd">إلغاء</button>
+      <button class="primary" style="flex:1">إضافة</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="reasonDlg">
+  <form id="reasonForm" style="display:flex;flex-direction:column;gap:12px">
+    <h3 style="margin:0">اكتب السبب</h3>
+    <p id="reasonInfo" style="margin:0;color:#aaa;font-size:14px"></p>
+    <textarea id="reasonText" rows="4" maxlength="300" required placeholder="ليش ما نفذت؟" style="font:inherit;width:100%;padding:12px;border-radius:12px;border:1px solid #333;background:#171a21;color:#eee"></textarea>
+    <div style="display:flex;gap:8px">
+      <button type="button" id="cancelReason">إلغاء</button>
+      <button class="no" style="flex:1">حفظ ✗</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ===== الإعدادات: حط رابط ومفتاح مشروع Supabase تبعك هنا =====
+const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
+const SUPABASE_ANON_KEY = 'YOUR-ANON-KEY';
+// ============================================================
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const DAYS = ['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
+const MAX_TASKS = 3;
+
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2,'0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// الأسبوع يبدأ السبت
+function weekStart(){ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+1)%7)); return d; }
+function weekDates(){ const s=weekStart(); return Array.from({length:7},(_,i)=>{ const d=new Date(s); d.setDate(s.getDate()+i); return d; }); }
+
+async function sha(s){
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+function toast(msg, ms=4000){
+  const t=$('#toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'), ms);
+}
+
+function show(id){
+  $('#loading').hidden=true;
+  ['login','pinScreen','main'].forEach(s=>$('#'+s).hidden = s!==id);
+}
+
+let users=[], tasks=[], weekMarks=[], histMarks=[], reasonsList=[], me=null;
+let pendingReason=null; // {taskId, day} while the reason dialog is open
+let pendingUser=null, pendingPwdHash=null, pinStep=null, pinFirst=null, chStarted=false;
+const openSet = new Set();
+
+async function init(){
+  if (SUPABASE_URL.includes('YOUR-')) { show('login'); $('#lerr').textContent='لازم تحط رابط ومفتاح Supabase في index.html'; return; }
+  const {data,error} = await sb.rpc('get_users');
+  if (error) { show('login'); $('#lerr').textContent='ما قدرت أتصل بالسيرفر'; return; }
+  users = (data||[]).sort((a,b)=>b.display_name.localeCompare(a.display_name)); // AN يسار
+  const saved = localStorage.getItem('streak_user');
+  if (saved && users.some(u=>u.username===saved)) { pendingUser=saved; await askPin(); }
+  else show('login');
+}
+
+async function askPin(){
+  const {data:hasPin} = await sb.rpc('has_pin',{p_user:pendingUser});
+  if (!hasPin && !pendingPwdHash) { localStorage.removeItem('streak_user'); show('login'); $('#lerr').textContent='سجل دخول بالباسورد مرة ثانية'; return; }
+  pinStep = hasPin ? 'enter' : 'setup1';
+  pinFirst = null;
+  $('#pinTitle').textContent = hasPin ? 'أدخل البن' : 'اختر بن من 4 أرقام';
+  $('#pinHint').textContent = hasPin ? '' : 'أول مرة، لازم تكرره مرتين';
+  $('#pinErr').textContent = '';
+  $('#pin').value = '';
+  show('pinScreen');
+  $('#pin').focus();
+}
+
+$('#loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const u=$('#lu').value.trim(), p=$('#lp').value;
+  const h = await sha(u+':'+p);
+  const {data,error} = await sb.rpc('login',{p_user:u,p_hash:h});
+  if (error || !data) { $('#lerr').textContent='اليوزر أو الباسورد غلط'; return; }
+  $('#lerr').textContent='';
+  pendingUser=u; pendingPwdHash=h;
+  localStorage.setItem('streak_user', u);
+  await askPin();
+};
+
+$('#pin').addEventListener('input', async e => {
+  const v = e.target.value.replace(/\D/g,'');
+  e.target.value = v;
+  if (v.length < 4) return;
+  e.target.value = '';
+  if (pinStep==='enter') {
+    const {data} = await sb.rpc('check_pin',{p_user:pendingUser, p_hash: await sha(pendingUser+':pin:'+v)});
+    if (data) return enter();
+    $('#pinErr').textContent='البن غلط';
+  } else if (pinStep==='setup1') {
+    pinFirst=v; pinStep='setup2';
+    $('#pinTitle').textContent='أكد البن'; $('#pinHint').textContent=''; $('#pinErr').textContent='';
+  } else if (pinStep==='setup2') {
+    if (v!==pinFirst) {
+      pinStep='setup1'; pinFirst=null;
+      $('#pinTitle').textContent='اختر بن من 4 أرقام';
+      $('#pinErr').textContent='ما تطابق، جرب مرة ثانية';
+      return;
+    }
+    const {data} = await sb.rpc('set_pin',{p_user:pendingUser, p_pwd_hash:pendingPwdHash, p_pin_hash: await sha(pendingUser+':pin:'+v)});
+    if (!data) { toast('ما انحفظ البن، سجل دخول من جديد'); show('login'); return; }
+    enter();
+  }
+});
+
+$('#otherUser').onclick = () => { localStorage.removeItem('streak_user'); pendingUser=null; pendingPwdHash=null; show('login'); };
+
+async function enter(){
+  me = users.find(u=>u.username===pendingUser);
+  show('main');
+  subscribe();
+  await refresh();
+}
+
+async function refresh(){
+  const ws=iso(weekStart()), we=iso(weekDates()[6]);
+  const [t,w,h,rs] = await Promise.all([
+    sb.from('tasks').select('*').order('created_at'),
+    sb.from('marks').select('*').gte('day',ws).lte('day',we),
+    sb.from('marks').select('task_id,day,username,status').order('day',{ascending:false}),
+    sb.from('reasons').select('*').order('created_at',{ascending:false}),
+  ]);
+  if (t.error||w.error||h.error||rs.error) { toast('مشكلة بالاتصال'); return; }
+  tasks=t.data; weekMarks=w.data; histMarks=h.data; reasonsList=rs.data;
+  render();
+}
+
+// الستريك = عدد ✓ من آخر ✗ (الأيام الناقصة ما تصفّر، و✗ يصفّر)
+function streak(taskId, username){
+  let n=0;
+  for (const r of histMarks) {
+    if (r.task_id!==taskId || r.username!==username) continue;
+    if (r.status==='x') break;
+    n++;
+  }
+  return n;
+}
+
+function render(){
+  const dates=weekDates(), todayIso=iso(new Date());
+  const box=$('#tasks');
+  if (!tasks.length) { box.innerHTML='<p class="empty">ما فيه مهام. اضغط + وأضف مهمة</p>'; return; }
+  box.innerHTML = tasks.map(t=>{
+    const opts = dates.map((d,i)=>`<option value="${iso(d)}"${iso(d)===todayIso?' selected':''}>${DAYS[i]} ${d.getDate()}</option>`).join('');
+    const tables = users.map(u=>{
+      const s=streak(t.id,u.username);
+      const rows = dates.map((d,i)=>{
+        const v=iso(d);
+        const m=weekMarks.find(x=>x.task_id===t.id && x.username===u.username && x.day===v);
+        return `<tr><td>${DAYS[i]}</td><td class="${m?m.status:''}">${m?(m.status==='v'?'✓':'✗'):'–'}</td></tr>`;
+      }).join('');
+      return `<table class="wt"><caption>${esc(u.display_name)} · 🔥 ${s}</caption>${rows}</table>`;
+    }).join('');
+
+    // كل أسباب ✗ للمهمة من الشخصين في مكان واحد (الأحدث أول)
+    const reasonRows = reasonsList
+      .filter(r => r.task_id===t.id)
+      .map(r => {
+        const who = users.find(u=>u.username===r.username)?.display_name || '';
+        return `<div class="reason"><small>${esc(who)} · ${esc(r.day)}</small>${esc(r.reason)}</div>`;
+      }).join('');
+    const reasons = `<div class="reasons"><h4>أسباب ✗</h4>${reasonRows || '<p class="reason-empty">ما فيه أسباب بعد</p>'}</div>`;
+
+    const open = openSet.has(t.id);
+    return `<section class="card" data-id="${esc(t.id)}">
+      <div class="row"><b>${esc(t.name)}</b><button class="arrow" data-act="toggle">${open?'▲':'▼'}</button></div>
+      <div class="row"><select class="sel">${opts}</select><button class="ok" data-act="v">✓</button><button class="no" data-act="x">✗</button></div>
+      <div class="tables" ${open?'':'hidden'}>${tables}${reasons}</div>
+    </section>`;
+  }).join('');
+}
+
+$('#tasks').onclick = e => {
+  const b=e.target.closest('button'); if (!b) return;
+  const card=b.closest('.card'); const id=card.dataset.id;
+  if (b.dataset.act==='toggle') {
+    const o=!openSet.has(id); o?openSet.add(id):openSet.delete(id);
+    card.querySelector('.tables').hidden=!o;
+    b.textContent = o ? '▲' : '▼';
+    return;
+  }
+  const day = card.querySelector('.sel').value;
+  if (b.dataset.act==='x') return askReason(id, day);
+  mark(id, 'v', day);
+};
+
+// ✗ لازم يكون معه سبب
+function askReason(taskId, day){
+  if (day > iso(new Date())) return toast('ما تقدر تحط ✓ أو ✗ لأيام ما جت');
+  const t = tasks.find(x=>x.id===taskId);
+  pendingReason = {taskId, day};
+  $('#reasonInfo').textContent = `${t?.name||'المهمة'} · ${day}`;
+  $('#reasonText').value = '';
+  $('#reasonDlg').showModal();
+  $('#reasonText').focus();
+}
+
+$('#cancelReason').onclick = () => { pendingReason=null; $('#reasonDlg').close(); };
+$('#reasonForm').onsubmit = async e => {
+  e.preventDefault();
+  const reason = $('#reasonText').value.trim();
+  if (!reason || !pendingReason) return;
+  const {taskId, day} = pendingReason;
+  pendingReason = null;
+  $('#reasonDlg').close();
+  mark(taskId, 'x', day, reason);
+};
+
+async function mark(taskId, status, day, reason=null){
+  if (day > iso(new Date())) return toast('ما تقدر تحط ✓ أو ✗ لأيام ما جت');
+  const {error} = await sb.from('marks').upsert(
+    {task_id:taskId, day, username:me.username, status, updated_at:new Date().toISOString()},
+    {onConflict:'task_id,day,username'}
+  );
+  if (error) return toast('ما انحفظ، جرب مرة ثانية');
+  if (status==='x') {
+    // السبب ينحفظ في جدول الأسباب (ما ينحذف ولا ينكتب فوقه) حتى لو غيّرت العلامة بعدين
+    const {error:rErr} = await sb.from('reasons').insert({task_id:taskId, day, username:me.username, reason});
+    if (rErr) toast('العلامة انحفظت بس السبب ما انحفظ، أعد المحاولة');
+  }
+  refresh();
+}
+
+function subscribe(){
+  if (chStarted) return; chStarted=true;
+  sb.channel('reasons-live').on('postgres_changes',{event:'INSERT',schema:'public',table:'reasons'}, p=>{
+    const r=p.new||{};
+    if (me && r.username!==me.username) {
+      const who=users.find(u=>u.username===r.username)?.display_name||'الثاني';
+      const tn=tasks.find(x=>x.id===r.task_id)?.name||'مهمة';
+      const msg=`⚠️ ${who} حط ✗ في "${tn}" (${r.day}): ${r.reason}`;
+      toast(msg, 8000);
+      if ('Notification' in window && Notification.permission==='granted') new Notification(msg);
+    }
+    refresh();
+  }).on('postgres_changes',{event:'*',schema:'public',table:'marks'}, () => refresh()).subscribe();
+}
+
+$('#bell').onclick = async () => {
+  if (!('Notification' in window)) return toast('الجهاز ما يدعم التنبيهات');
+  const r = await Notification.requestPermission();
+  toast(r==='granted' ? 'التنبيهات شغالة' : 'التنبيهات مقفلة');
+};
+
+$('#plus').onclick = () => {
+  if (tasks.length>=MAX_TASKS) return toast('الحد الأقصى 3 مهام');
+  $('#newName').value=''; $('#addDlg').showModal();
+};
+$('#cancelAdd').onclick = () => $('#addDlg').close();
+$('#addForm').onsubmit = async e => {
+  e.preventDefault();
+  const name=$('#newName').value.trim(); if (!name) return;
+  const {error} = await sb.from('tasks').insert({name});
+  $('#addDlg').close();
+  if (error) toast('ما انضافت المهمة (يمكن وصلت الحد 3)');
+  refresh();
+};
+
+init();
+</script>
+</body>
+</html>
