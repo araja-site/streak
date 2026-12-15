@@ -66,6 +66,7 @@ dialog::backdrop{background:#0008}
   <p id="pinHint" style="color:#aaa;margin:0;text-align:center"></p>
   <input id="pin" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="one-time-code" style="text-align:center;font-size:28px;letter-spacing:12px;direction:ltr">
   <div id="pinErr" class="err" style="text-align:center"></div>
+  <button id="forgotPin" class="link" style="align-self:center">نسيت البن</button>
   <button id="otherUser" class="link" style="align-self:center">استخدم يوزر ثاني</button>
 </section>
 
@@ -142,22 +143,32 @@ function show(id){
 
 let users=[], tasks=[], weekMarks=[], histMarks=[], reasonsList=[], me=null;
 let pendingReason=null; // {taskId, day} while the reason dialog is open
-let pendingUser=null, pendingPwdHash=null, pinStep=null, pinFirst=null, chStarted=false;
+let pinStep=null, pinFirst=null, chStarted=false;
 const openSet = new Set();
+const EMAIL_DOMAIN = '@streak.local'; // اليوزر يتحول لإيميل وهمي داخل Supabase Auth
+const PIN_KEY = 'streak_pin_';         // البن يتخزن على الجهاز بس (هاش)
 
 async function init(){
   if (SUPABASE_URL.includes('YOUR-')) { show('login'); $('#lerr').textContent='لازم تحط رابط ومفتاح Supabase في index.html'; return; }
-  const {data,error} = await sb.rpc('get_users');
-  if (error) { show('login'); $('#lerr').textContent='ما قدرت أتصل بالسيرفر'; return; }
-  users = (data||[]).sort((a,b)=>b.display_name.localeCompare(a.display_name)); // AN يسار
-  const saved = localStorage.getItem('streak_user');
-  if (saved && users.some(u=>u.username===saved)) { pendingUser=saved; await askPin(); }
-  else show('login');
+  const {data:{session}} = await sb.auth.getSession();
+  if (!session) return show('login');
+  await loadProfile(session.user.id);
+  if (!me) { await sb.auth.signOut(); return show('login'); }
+  askPin();
 }
 
-async function askPin(){
-  const {data:hasPin} = await sb.rpc('has_pin',{p_user:pendingUser});
-  if (!hasPin && !pendingPwdHash) { localStorage.removeItem('streak_user'); show('login'); $('#lerr').textContent='سجل دخول بالباسورد مرة ثانية'; return; }
+// يجيب قائمة المستخدمين (للعرض) وملف المستخدم الحالي
+async function loadProfile(uid){
+  const [{data:mine}, {data:all}] = await Promise.all([
+    sb.from('profiles').select('username,display_name').eq('id',uid).maybeSingle(),
+    sb.from('profiles').select('username,display_name'),
+  ]);
+  users = (all||[]).sort((a,b)=>b.display_name.localeCompare(a.display_name)); // AN يسار
+  me = mine || null;
+}
+
+function askPin(){
+  const hasPin = !!localStorage.getItem(PIN_KEY+me.username);
   pinStep = hasPin ? 'enter' : 'setup1';
   pinFirst = null;
   $('#pinTitle').textContent = hasPin ? 'أدخل البن' : 'اختر بن من 4 أرقام';
@@ -171,13 +182,13 @@ async function askPin(){
 $('#loginForm').onsubmit = async e => {
   e.preventDefault();
   const u=$('#lu').value.trim(), p=$('#lp').value;
-  const h = await sha(u+':'+p);
-  const {data,error} = await sb.rpc('login',{p_user:u,p_hash:h});
-  if (error || !data) { $('#lerr').textContent='اليوزر أو الباسورد غلط'; return; }
+  const {error} = await sb.auth.signInWithPassword({email: u+EMAIL_DOMAIN, password: p});
+  if (error) { $('#lerr').textContent='اليوزر أو الباسورد غلط'; return; }
   $('#lerr').textContent='';
-  pendingUser=u; pendingPwdHash=h;
-  localStorage.setItem('streak_user', u);
-  await askPin();
+  const {data:{session}} = await sb.auth.getSession();
+  await loadProfile(session.user.id);
+  if (!me) { await sb.auth.signOut(); $('#lerr').textContent='هذا الحساب ما له ملف، كلم أحد'; return; }
+  askPin();
 };
 
 $('#pin').addEventListener('input', async e => {
@@ -186,8 +197,8 @@ $('#pin').addEventListener('input', async e => {
   if (v.length < 4) return;
   e.target.value = '';
   if (pinStep==='enter') {
-    const {data} = await sb.rpc('check_pin',{p_user:pendingUser, p_hash: await sha(pendingUser+':pin:'+v)});
-    if (data) return enter();
+    const saved = localStorage.getItem(PIN_KEY+me.username);
+    if (await sha(PIN_KEY+me.username+':'+v) === saved) return enter();
     $('#pinErr').textContent='البن غلط';
   } else if (pinStep==='setup1') {
     pinFirst=v; pinStep='setup2';
@@ -199,16 +210,16 @@ $('#pin').addEventListener('input', async e => {
       $('#pinErr').textContent='ما تطابق، جرب مرة ثانية';
       return;
     }
-    const {data} = await sb.rpc('set_pin',{p_user:pendingUser, p_pwd_hash:pendingPwdHash, p_pin_hash: await sha(pendingUser+':pin:'+v)});
-    if (!data) { toast('ما انحفظ البن، سجل دخول من جديد'); show('login'); return; }
+    localStorage.setItem(PIN_KEY+me.username, await sha(PIN_KEY+me.username+':'+v));
     enter();
   }
 });
 
-$('#otherUser').onclick = () => { localStorage.removeItem('streak_user'); pendingUser=null; pendingPwdHash=null; show('login'); };
+$('#forgotPin').onclick = () => { localStorage.removeItem(PIN_KEY+me.username); askPin(); };
+
+$('#otherUser').onclick = async () => { await sb.auth.signOut(); me=null; show('login'); };
 
 async function enter(){
-  me = users.find(u=>u.username===pendingUser);
   show('main');
   subscribe();
   await refresh();
