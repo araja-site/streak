@@ -249,6 +249,23 @@ function streak(taskId, username){
   return n;
 }
 
+// الستريك المشترك: +1 لما الاثنين يحطون ✓ في نفس اليوم، و✗ من أي واحد يصفّره، والأيام الناقصة ما تأثر
+function jointStreak(taskId){
+  const byDay = {};
+  for (const r of histMarks) {
+    if (r.task_id!==taskId) continue;
+    (byDay[r.day] = byDay[r.day] || []).push(r);
+  }
+  const days = Object.keys(byDay).sort().reverse();
+  let n = 0;
+  for (const d of days) {
+    const rows = byDay[d];
+    if (rows.some(r=>r.status==='x')) break;
+    if (users.length>=2 && users.every(u=>rows.some(r=>r.username===u.username && r.status==='v'))) n++;
+  }
+  return n;
+}
+
 function render(){
   const dates=weekDates(), todayIso=iso(new Date());
   const box=$('#tasks');
@@ -276,7 +293,7 @@ function render(){
 
     const open = openSet.has(t.id);
     return `<section class="card" data-id="${esc(t.id)}">
-      <div class="row"><b>${esc(t.name)}</b><button class="arrow" data-act="toggle">${open?'▲':'▼'}</button></div>
+      <div class="row"><b>${esc(t.name)}</b><span style="font-size:14px;color:#aaa;margin-inline-start:auto;margin-inline-end:8px">مشترك 🔥 ${jointStreak(t.id)}</span><button class="arrow" data-act="toggle">${open?'▲':'▼'}</button></div>
       <div class="row"><select class="sel">${opts}</select><button class="ok" data-act="v">✓</button><button class="no" data-act="x">✗</button></div>
       <div class="tables" ${open?'':'hidden'}>${tables}${reasons}</div>
     </section>`;
