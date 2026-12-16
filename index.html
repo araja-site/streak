@@ -29,7 +29,7 @@ header{display:flex;justify-content:space-between;align-items:center;margin-top:
 .row select{flex:1}
 .ok,.no{width:52px;font-size:20px;font-weight:bold;padding:10px 0}
 .ok{background:#16a34a}.no{background:#dc2626}
-.arrow{padding:6px 12px}
+.arrow{padding:6px 12px}.del{padding:6px 10px;background:#2a2f3a}
 .tables{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 table.wt{width:100%;border-collapse:collapse;font-size:14px}
 table.wt caption{font-weight:bold;padding-bottom:6px;text-align:center}
@@ -293,7 +293,7 @@ function render(){
 
     const open = openSet.has(t.id);
     return `<section class="card" data-id="${esc(t.id)}">
-      <div class="row"><b>${esc(t.name)}</b><span style="font-size:14px;color:#aaa;margin-inline-start:auto;margin-inline-end:8px">مشترك 🔥 ${jointStreak(t.id)}</span><button class="arrow" data-act="toggle">${open?'▲':'▼'}</button></div>
+      <div class="row"><b>${esc(t.name)}</b><span style="font-size:14px;color:#aaa;margin-inline-start:auto;margin-inline-end:8px">مشترك 🔥 ${jointStreak(t.id)}</span><button class="del" data-act="del" title="احذف المهمة">🗑</button><button class="arrow" data-act="toggle">${open?'▲':'▼'}</button></div>
       <div class="row"><select class="sel">${opts}</select><button class="ok" data-act="v">✓</button><button class="no" data-act="x">✗</button></div>
       <div class="tables" ${open?'':'hidden'}>${tables}${reasons}</div>
     </section>`;
@@ -309,12 +309,12 @@ $('#tasks').onclick = e => {
     b.textContent = o ? '▲' : '▼';
     return;
   }
-  const day = card.querySelector('.sel').value;
+  if (b.dataset.act==='del') return delTask(id);   const day = card.querySelector('.sel').value;
   if (b.dataset.act==='x') return askReason(id, day);
   mark(id, 'v', day);
 };
 
-// ✗ لازم يكون معه سبب
+// حذف مهمة (العلامات تنحذف معها، لكن الأسباب تبقى محفوظة) async function delTask(id){   const t=tasks.find(x=>x.id===id);   if (!confirm(`تبي تحذف "${t?.name||'المهمة'}"؟`)) return;   const {error}=await sb.from('tasks').delete().eq('id',id);   if (error) return toast('ما انحذفت، جرب مرة ثانية');   openSet.delete(id);   refresh(); }  // ✗ لازم يكون معه سبب
 function askReason(taskId, day){
   if (day > iso(new Date())) return toast('ما تقدر تحط ✓ أو ✗ لأيام ما جت');
   const t = tasks.find(x=>x.id===taskId);
