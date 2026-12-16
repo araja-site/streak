@@ -215,7 +215,7 @@ $('#pin').addEventListener('input', async e => {
   }
 });
 
-$('#forgotPin').onclick = () => { localStorage.removeItem(PIN_KEY+me.username); askPin(); };
+$('#forgotPin').onclick = () => { localStorage.removeItem(PIN_KEY+me.username); sb.auth.signOut(); me=null; show('login'); };
 
 $('#otherUser').onclick = async () => { await sb.auth.signOut(); me=null; show('login'); };
 
@@ -388,5 +388,5 @@ $('#addForm').onsubmit = async e => {
 
 init();
 </script>
-<script src="pinpad.js"></script><script src="pinpad.js"></script></body>
+<script src="pinpad.js?v=2"></script></body>
 </html>
