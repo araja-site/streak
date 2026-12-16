@@ -314,7 +314,7 @@ $('#tasks').onclick = e => {
   mark(id, 'v', day);
 };
 
-// حذف مهمة (العلامات تنحذف معها، لكن الأسباب تبقى محفوظة) async function delTask(id){   const t=tasks.find(x=>x.id===id);   if (!confirm(`تبي تحذف "${t?.name||'المهمة'}"؟`)) return;   const {error}=await sb.from('tasks').delete().eq('id',id);   if (error) return toast('ما انحذفت، جرب مرة ثانية');   openSet.delete(id);   refresh(); }  // ✗ لازم يكون معه سبب
+async function delTask(id){   const t=tasks.find(x=>x.id===id);   if (!confirm(`تبي تحذف "${t?.name||'المهمة'}"؟`)) return;   const {error}=await sb.from('tasks').delete().eq('id',id);   if (error) return toast('ما انحذفت، جرب مرة ثانية');   openSet.delete(id);   refresh(); }  // ✗ لازم يكون معه سبب
 function askReason(taskId, day){
   if (day > iso(new Date())) return toast('ما تقدر تحط ✓ أو ✗ لأيام ما جت');
   const t = tasks.find(x=>x.id===taskId);
