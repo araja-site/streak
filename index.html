@@ -123,8 +123,8 @@ const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // الأسبوع يبدأ السبت
-function weekStart(){ const d=new Date(); d.setHours(0,0,0,0); const k=(d.getDay()+1)%7; d.setDate(d.getDate()-(k===0?1:k)); return d; }
-function weekDates(){ const t=new Date(); t.setHours(0,0,0,0); const end=new Date(t); end.setDate(t.getDate()-((t.getDay()+1)%7)+6); const out=[]; for (let x=new Date(weekStart()); x<=end; x.setDate(x.getDate()+1)) out.push(new Date(x)); return out; }
+function weekStart(){ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-1); return d; }
+function weekDates(){ const s=weekStart(); return Array.from({length:7},(_,i)=>{ const d=new Date(s); d.setDate(s.getDate()+i); return d; }); }
 
 async function sha(s){
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
