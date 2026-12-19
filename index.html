@@ -107,7 +107,7 @@ dialog::backdrop{background:#0008}
 
 <dialog id="arcDlg">
   <div style="display:flex;flex-direction:column;gap:12px;max-height:75dvh">
-    <h3 style="margin:0">الأرشيف · الأيام الغلط ✗</h3>
+    <h3 id="arcTitle" style="margin:0">الأرشيف · الأيام الغلط ✗</h3>
     <div id="arcList" style="overflow:auto"></div>
     <button id="arcClose">إغلاق</button>
   </div>
@@ -259,6 +259,7 @@ function streak(taskId, username){
 }
 
 // الستريك المشترك: +1 لما الاثنين يحطون ✓ في نفس اليوم، و✗ من أي واحد يصفّره، والأيام الناقصة ما تأثر
+const uc = un => (users.findIndex(u=>u.username===un)===0 ? '#7dd3fc' : '#fde047'); // AN أزرق فاتح، AB أصفر فاتح
 function jointStreak(taskId){
   const byDay = {};
   for (const r of histMarks) {
@@ -288,7 +289,7 @@ function render(){
         const m=weekMarks.find(x=>x.task_id===t.id && x.username===u.username && x.day===v);
         return `<tr><td>${DAYS[(d.getDay()+1)%7]}</td><td class="${m?m.status:''}">${m?(m.status==='v'?'✓':'✗'):'–'}</td></tr>`;
       }).join('');
-      return `<table class="wt"><caption>${esc(u.display_name)} · 🔥 ${s}</caption>${rows}</table>`;
+      return `<table class="wt"><caption style="color:${uc(u.username)}">${esc(u.display_name)} · 🔥 ${s}</caption>${rows}</table>`;
     }).join('');
 
     // كل أسباب ✗ للمهمة من الشخصين في مكان واحد (الأحدث أول)
@@ -296,13 +297,13 @@ function render(){
       .filter(r => r.task_id===t.id)
       .map(r => {
         const who = users.find(u=>u.username===r.username)?.display_name || '';
-        return `<div class="reason"><small>${esc(who)} · ${esc(r.day)} · ${new Date(r.created_at).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:true})}</small>${esc(r.reason)}</div>`;
+        return `<div class="reason" style="border-inline-start:3px solid ${uc(r.username)}"><small><b style="color:${uc(r.username)}">${esc(who)}</b> · ${esc(r.day)} · ${new Date(r.created_at).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:true})}</small>${esc(r.reason)}</div>`;
       }).join('');
     const reasons = `<div class="reasons"><h4>أسباب ✗</h4>${reasonRows || '<p class="reason-empty">ما فيه أسباب بعد</p>'}</div>`;
 
     const open = openSet.has(t.id);
     return `<section class="card" data-id="${esc(t.id)}">
-      <div class="row"><b>${esc(t.name)}</b><span style="font-size:14px;color:#aaa;margin-inline-start:auto;margin-inline-end:8px">مشترك 🔥 ${jointStreak(t.id)}</span><button class="del" data-act="del" title="احذف المهمة">🗑</button><button class="arrow" data-act="toggle">${open?'▲':'▼'}</button></div>
+      <div class="row"><b>${esc(t.name)}</b><span style="font-size:14px;color:#aaa;margin-inline-start:auto;margin-inline-end:8px">مشترك 🔥 ${jointStreak(t.id)}</span><button class="del" data-act="arc" title="أرشيف المهمة">📁</button><button class="del" data-act="del" title="احذف المهمة">🗑</button><button class="arrow" data-act="toggle">${open?'▲':'▼'}</button></div>
       <div class="row"><select class="sel">${opts}</select><button class="ok" data-act="v">✓</button><button class="no" data-act="x">✗</button></div>
       <div class="tables" ${open?'':'hidden'}>${tables}${reasons}</div>
     </section>`;
@@ -318,6 +319,7 @@ $('#tasks').onclick = e => {
     b.textContent = o ? '▲' : '▼';
     return;
   }
+  if (b.dataset.act==='arc') return openArc(id);
   if (b.dataset.act==='del') return delTask(id);   const day = card.querySelector('.sel').value;
   if (b.dataset.act==='x') return askReason(id, day);
   mark(id, 'v', day);
@@ -395,17 +397,24 @@ $('#addForm').onsubmit = async e => {
   refresh();
 };
 
-$('#arcBtn').onclick = () => {
-  const rows=[...reasonsList].sort((a,b)=> b.day.localeCompare(a.day) || String(b.created_at).localeCompare(String(a.created_at)));
-  $('#arcList').innerHTML = rows.length ? rows.map(r=>{
+function openArc(taskId){
+  const rows=[...reasonsList].filter(r=>!taskId||r.task_id===taskId).sort((a,b)=> b.day.localeCompare(a.day) || String(b.created_at).localeCompare(String(a.created_at)));
+  const groups={}; rows.forEach(r=>{ (groups[r.task_id]=groups[r.task_id]||[]).push(r); });
+  const entry = r => {
     const dn=DAYS[(new Date(r.day+'T00:00:00').getDay()+1)%7];
     const who=users.find(u=>u.username===r.username)?.display_name||'';
-    const tn=tasks.find(x=>x.id===r.task_id)?.name||'مهمة محذوفة';
     const t=new Date(r.created_at).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:true});
-    return '<div class="reason"><small>'+esc(who)+' · '+dn+' '+esc(r.day)+' · '+esc(tn)+' · كُتب '+t+'</small>'+esc(r.reason)+'</div>';
-  }).join('') : '<p class="reason-empty">ما فيه أيام غلط</p>';
+    return '<div class="reason" style="border-inline-start:3px solid '+uc(r.username)+'"><small><b style="color:'+uc(r.username)+'">'+esc(who)+'</b> · '+dn+' '+esc(r.day)+' · كُتب '+t+'</small>'+esc(r.reason)+'</div>';
+  };
+  const html=Object.keys(groups).map(tid=>{
+    const tn=tasks.find(x=>x.id===tid)?.name||'مهمة محذوفة';
+    return (taskId?'':'<h4 style="margin:12px 0 6px">'+esc(tn)+'</h4>')+groups[tid].map(entry).join('');
+  }).join('');
+  $('#arcTitle').textContent = taskId ? 'أرشيف · '+(tasks.find(x=>x.id===taskId)?.name||'') : 'الأرشيف · كل المهام';
+  $('#arcList').innerHTML = html || '<p class="reason-empty">ما فيه أيام غلط</p>';
   $('#arcDlg').showModal();
-};
+}
+$('#arcBtn').onclick = () => openArc(null);
 $('#arcClose').onclick = () => $('#arcDlg').close();
 
 let ver=null;
