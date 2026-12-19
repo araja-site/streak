@@ -123,7 +123,7 @@ const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // الأسبوع يبدأ السبت
-function weekStart(){ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+1)%7)); return d; }
+function weekStart(){ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-6); return d; }
 function weekDates(){ const s=weekStart(); return Array.from({length:7},(_,i)=>{ const d=new Date(s); d.setDate(s.getDate()+i); return d; }); }
 
 async function sha(s){
@@ -271,13 +271,13 @@ function render(){
   const box=$('#tasks');
   if (!tasks.length) { box.innerHTML='<p class="empty">ما فيه مهام. اضغط + وأضف مهمة</p>'; return; }
   box.innerHTML = tasks.map(t=>{
-    const opts = dates.map((d,i)=>`<option value="${iso(d)}"${iso(d)===todayIso?' selected':''}>${DAYS[i]} ${d.getDate()}</option>`).join('');
+    const opts = dates.map((d,i)=>`<option value="${iso(d)}"${iso(d)===todayIso?' selected':''}>${DAYS[(d.getDay()+1)%7]} ${d.getDate()}</option>`).join('');
     const tables = users.map(u=>{
       const s=streak(t.id,u.username);
       const rows = dates.map((d,i)=>{
         const v=iso(d);
         const m=weekMarks.find(x=>x.task_id===t.id && x.username===u.username && x.day===v);
-        return `<tr><td>${DAYS[i]}</td><td class="${m?m.status:''}">${m?(m.status==='v'?'✓':'✗'):'–'}</td></tr>`;
+        return `<tr><td>${DAYS[(d.getDay()+1)%7]}</td><td class="${m?m.status:''}">${m?(m.status==='v'?'✓':'✗'):'–'}</td></tr>`;
       }).join('');
       return `<table class="wt"><caption>${esc(u.display_name)} · 🔥 ${s}</caption>${rows}</table>`;
     }).join('');
@@ -287,7 +287,7 @@ function render(){
       .filter(r => r.task_id===t.id)
       .map(r => {
         const who = users.find(u=>u.username===r.username)?.display_name || '';
-        return `<div class="reason"><small>${esc(who)} · ${esc(r.day)}</small>${esc(r.reason)}</div>`;
+        return `<div class="reason"><small>${esc(who)} · ${esc(r.day)} · ${new Date(r.created_at).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:true})}</small>${esc(r.reason)}</div>`;
       }).join('');
     const reasons = `<div class="reasons"><h4>أسباب ✗</h4>${reasonRows || '<p class="reason-empty">ما فيه أسباب بعد</p>'}</div>`;
 
