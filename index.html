@@ -75,6 +75,7 @@ dialog::backdrop{background:#0008}
     <h1>المهام</h1>
     <div style="display:flex;gap:8px;align-items:center">
       <button id="bell" class="link" title="التنبيهات">🔔</button>
+      <button id="arcBtn" class="link" title="الأرشيف">📁</button>
       <button id="plus" class="plus" title="إضافة مهمة">+</button>
     </div>
   </header>
@@ -102,6 +103,14 @@ dialog::backdrop{background:#0008}
       <button class="no" style="flex:1">حفظ ✗</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="arcDlg">
+  <div style="display:flex;flex-direction:column;gap:12px;max-height:75dvh">
+    <h3 style="margin:0">الأرشيف · الأيام الغلط ✗</h3>
+    <div id="arcList" style="overflow:auto"></div>
+    <button id="arcClose">إغلاق</button>
+  </div>
 </dialog>
 
 <div id="toast" class="toast"></div>
@@ -385,6 +394,19 @@ $('#addForm').onsubmit = async e => {
   if (error) toast('ما انضافت المهمة (يمكن وصلت الحد 3)');
   refresh();
 };
+
+$('#arcBtn').onclick = () => {
+  const rows=[...reasonsList].sort((a,b)=> b.day.localeCompare(a.day) || String(b.created_at).localeCompare(String(a.created_at)));
+  $('#arcList').innerHTML = rows.length ? rows.map(r=>{
+    const dn=DAYS[(new Date(r.day+'T00:00:00').getDay()+1)%7];
+    const who=users.find(u=>u.username===r.username)?.display_name||'';
+    const tn=tasks.find(x=>x.id===r.task_id)?.name||'مهمة محذوفة';
+    const t=new Date(r.created_at).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:true});
+    return '<div class="reason"><small>'+esc(who)+' · '+dn+' '+esc(r.day)+' · '+esc(tn)+' · كُتب '+t+'</small>'+esc(r.reason)+'</div>';
+  }).join('') : '<p class="reason-empty">ما فيه أيام غلط</p>';
+  $('#arcDlg').showModal();
+};
+$('#arcClose').onclick = () => $('#arcDlg').close();
 
 let ver=null;
 async function chk(){ try{ const r=await fetch(location.pathname+'?c='+Date.now(),{cache:'no-store'}); const h=await sha(await r.text()); if(ver===null) ver=h; else if(h!==ver) location.reload(); }catch(e){} }
