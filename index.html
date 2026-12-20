@@ -132,8 +132,8 @@ const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // الأسبوع يبدأ السبت
-function weekStart(){ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-1); return d; }
-function weekDates(){ const s=weekStart(); return Array.from({length:7},(_,i)=>{ const d=new Date(s); d.setDate(s.getDate()+i); return d; }); }
+function weekStart(){ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+1)%7)-1); return d; } // الجمعة اللي قبل السبت
+function weekDates(){ const s=weekStart(); return Array.from({length:8},(_,i)=>{ const d=new Date(s); d.setDate(s.getDate()+i); return d; }); } // جمعة + سبت..جمعة، ثابتة طول الأسبوع
 
 async function sha(s){
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
